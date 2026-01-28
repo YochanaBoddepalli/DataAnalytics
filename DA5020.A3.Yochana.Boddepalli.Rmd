@@ -1,0 +1,281 @@
+---
+title: "Assignment 3"
+output:
+  html_document:
+    df_print: paged
+---
+
+## 2
+
+Load the NYC Green Taxi Trip Records data into a data frame called tripdata_df. Inspect the data to identify its dimensions and the frequency of missing values.
+Helpful functions: dim(), glimpse() and summary().
+Tip: it is also good practice to inspect the data type for each field/column to determine if the data was imported correctly.
+
+### About the code
+
+read.csv("Green_Taxi_Trip_Data_2020.csv") Loads the NYC Green Taxi Trip Records dataset into a data frame called tripdata_df.
+dim(tripdata_df) Returns the dimensions showing the number of rows and columns.
+str(tripdata_df) Provides the structure including the column names, data types.
+summary(tripdata_df) Generates summary statistics for each column, such as the minimum, median, mean, maximum, and frequency of missing values.
+
+```{r}
+tripdata_df <- read.csv("Green_Taxi_Trip_Data_2020.csv")
+```
+
+
+```{r}
+# Inspect the dimensions of the dataset
+dim(tripdata_df)
+# Get a glimpse of the dataset structure
+str(tripdata_df)
+# Summary statistics and missing values
+summary(tripdata_df)
+```
+
+### Results:
+
+The dataset has 398,644 rows and 20 columns.Several columns (e.g., VendorID, RatecodeID, passenger_count, payment_type) contain missing values, with 80,893 NAs in some columns.Key fields like lpep_pickup_datetime and lpep_dropoff_datetime are stored as character strings, and other columns (e.g., trip_distance, fare_amount) are numeric or integer.Some unusual values exist, such as negative fare_amount or extremely high trip_distance, which may indicate data quality issues.Logical fields like ehail_fee contain only NAs, suggesting this column may not have usable data.
+
+
+## 3
+
+Explore the data to determine if there are any inconsistent or invalid data; for example, examine the dates within the dataset to see if they align with your expectations (remember you downloaded a dataset for February 2020). Identify at least Three (3) things that stand out to you and remember that this is based on your observations about the data, so it's important to demonstrate what you found.
+
+```{r}
+# Check categorical variable: store and forward flag
+print("store and fwd flag")
+table(tripdata_df$store_and_fwd_flag)
+
+# Check the range of decimal variables
+print("Trip Distance")
+summary(tripdata_df$trip_distance)
+
+# Identify rows with zero or negative trip distance
+print("Rows with invalid trip distance (<= 0):")
+nrow(subset(tripdata_df, trip_distance <= 0))
+
+print("Fare amount")
+summary(tripdata_df$fare_amount)
+
+# Identify rows with negative fare amounts
+print("Rows with negative fare amounts:")
+nrow(subset(tripdata_df, fare_amount < 0))
+
+print("Extra")
+summary(tripdata_df$extra)
+
+print("Mta Tax")
+summary(tripdata_df$mta_tax)
+
+print("Tip Amount")
+summary(tripdata_df$tip_amount)
+
+print("Tolls amount")
+summary(tripdata_df$tolls_amount)
+
+print("Congestion Surcharge")
+summary(tripdata_df$congestion_surcharge)
+
+# Check unusual values in logical variables
+print("Ehail fee")
+summary(tripdata_df$ehail_fee)
+
+# Check for invalid passenger counts
+print("Passenger Count")
+summary(tripdata_df$passenger_count)
+
+print("Rows with invalid passenger count (0):")
+nrow(subset(tripdata_df, passenger_count == 0))
+
+# Check the range of total amount
+print("Total Amount")
+summary(tripdata_df$total_amount)
+
+# Identify rows with negative total amounts
+print("Rows with negative total amounts:")
+nrow(subset(tripdata_df, total_amount < 0))
+```
+
+### The three (3) notable findings about inconsistencies or invalid data are: 
+
+There are 12,530 rows where the trip_distance is less than or equal to zero.This indicates either incorrect data entry or trips that were not properly recorded.
+Negative Fare and Total Amounts:There are 1,121 rows where both the fare_amount and total_amount are negative.Negative values in these columns are unusual and may indicate data errors, refunds, or invalid transactions.
+Unusual extra and tip_amount Values:The extra column has a minimum value of -4.5, which is unexpected since this field is supposed to represent additional charges like surcharges.Similarly, the tip_amount column has a minimum value of -10.56, which does not make logical sense as tips cannot be negative.
+
+## 4
+
+Create a histogram, showing the trip_distance. Is the data skewed? Explain what you observed using 1-2 sentences.
+Note: you may need to rescale the y-axis using a log scale to improve the visualization.
+
+### about the code:
+
+The code filters out invalid trip distances and creates a histogram to visualize the distribution of trip distances. It uses a log scale on the y-axis to better display the wide range of trip counts, highlighting the skewness and presence of outliers.
+
+```{r}
+library(ggplot2)
+
+# Filter out invalid trip distances (negative or zero values)
+filtered_tripdata <- tripdata_df[tripdata_df$trip_distance > 0, ]
+
+# Generate Histogram of Trip Distance
+ggplot(filtered_tripdata, aes(x = trip_distance)) +
+  geom_histogram(bin = 10, fill = "yellow", color = "black") +
+  scale_y_log10() +
+  labs(
+    title = "Trip Distance Distribution",
+    x = "Trip Distance (miles)",
+    y = "Count (log scale)"
+  ) 
+```
+
+### results
+
+Yes, the data is heavily right-skewed, as seen in the histogram. Most trip distances are concentrated around smaller values that is close to zero, with a few extreme outliers exceeding 50,000 miles. These outliers are likely data errors or invalid entries.
+
+
+## 5
+
+Analyze the tip_amount and trip_distance variables to identify any outliers. You can assume the outliers are 3 standard deviations from the mean. Comment on the outliers that were detected; after which, remove the outlier tip_amount from the data 
+
+
+```{r}
+library(dplyr)
+# Calculate mean and standard deviation for tip_amount
+mean_tip_amount <- mean(tripdata_df$tip_amount, na.rm = TRUE)
+sd_tip_amount <- sd(tripdata_df$tip_amount, na.rm = TRUE)
+
+# Calculate mean and standard deviation for trip_distance
+mean_trip_distance <- mean(tripdata_df$trip_distance, na.rm = TRUE)
+sd_trip_distance <- sd(tripdata_df$trip_distance, na.rm = TRUE)
+
+# Identify outliers
+outliers_tip_trip <- tripdata_df %>% 
+  filter(tip_amount > (mean_tip_amount + 3 * sd_tip_amount) | 
+         tip_amount < (mean_tip_amount - 3 * sd_tip_amount) | 
+           trip_distance>(mean_trip_distance + 3*sd_trip_distance)|
+           trip_distance<(mean_trip_distance - 3*sd_trip_distance)) 
+
+# Print outliers
+print("Outliers in tip_amount:")
+summary(outliers_tip_trip$tip_amount)
+
+# Print outliers
+print("Outliers in trip_distance:")
+summary(outliers_tip_trip$trip_distance)
+
+# Remove outliers from the data
+trip_tip_data_clean <- tripdata_df %>%
+  filter(tip_amount <= (mean_tip_amount + 3 * sd_tip_amount) & 
+         tip_amount >= (mean_tip_amount - 3 * sd_tip_amount))
+
+# Verify removal of outliers
+print("Before Removal")
+summary(tripdata_df$tip_amount)
+
+print("After Removal")
+summary(trip_tip_data_clean$tip_amount)
+
+# Verify removal of outliers
+print("Before Removal")
+summary(tripdata_df$trip_distance)
+
+print("After Removal")
+summary(trip_tip_data_clean$trip_distance)
+
+```
+
+### Results
+
+The outliers detected are:tip_amount: A negative value of -10.56 and a high value of 641.20. These suggest possible data entry errors (e.g., refunds or incorrect tips).trip_distance: A value of 0.00 (potential missing or zero distance) and 159,907.16 (extremely high, likely an error).
+I’ve removed the outlier tip_amount values (those beyond 3 standard deviations), reducing the max tip from 641.20 to 7.61. The outliers in trip_distance remain unchanged.
+
+
+## 6
+
+Take the data from Q5, removing outliers from trip_distance as well, and create a suitable visualization to show the relationship of trip_distance to payment_type (e.g. credit card, cash, etc). Ensure that your visualization(s) has a title and label both the x and y axis.
+
+```{r}
+# Calculate mean and standard deviation for trip_distance
+mean_trip_distance <- mean(trip_tip_data_clean$trip_distance, na.rm = TRUE)
+sd_trip_distance <- sd(trip_tip_data_clean$trip_distance, na.rm = TRUE)
+
+# Remove outliers from trip_distance using mean ± 3 * standard deviation
+trip_tip_data_clean <- trip_tip_data_clean %>%
+  filter(trip_distance <= (mean_trip_distance + 3 * sd_trip_distance) & 
+         trip_distance >= (mean_trip_distance - 3 * sd_trip_distance))
+
+# Convert payment_type to a factor
+trip_tip_data_clean <- trip_tip_data_clean %>%
+  mutate(payment_type = as.factor(payment_type))
+
+# Bar plot of mean trip distance by payment type
+ggplot(trip_tip_data_clean, aes(x = payment_type, y = mean_trip_distance, fill = payment_type)) +
+  geom_bar(stat = "identity", alpha = 0.7) +
+  theme_minimal() +
+  labs(
+    title = "Relationship Between Trip Distance and Payment Type",
+    x = "Payment Type",
+    y = "Trip Distance (in miles)"
+  ) 
+```
+
+
+The code filters out outliers in the trip_distance variable by calculating the mean and standard deviation and keeping only the values within three standard deviations from the mean. Then, it converts the payment_type variable into a factor for easier grouping and visualization.
+A bar plot is created using ggplot2 to visualize the relationship between payment_type and the mean trip_distance. The aes() function maps payment_type to the x-axis and the calculated mean_trip_distance to the y-axis. Bars are filled by payment_type, and the plot is styled using theme_minimal() with labels for the title, x-axis, and y-axis.
+
+### Results:
+
+The bar chart illustrates the relationship between trip distance and payment type after removing outliers. The key findings are:
+Payment Type 1 contributes the highest total trip distance, suggesting it's the most popular method for longer trips.Payment Type 2, indicating it is also commonly used but for slightly shorter trips compared to Payment Type 1.Other payment types (3, 4, and 5) show negligible contributions to trip distances, either because they are rarely used or associated with very short trips.Overall, the chart highlights that most trips are paid for using either credit cards or cash, with credit cards leading in trip distance. This suggests a strong preference for these two payment methods among riders.
+
+## 7 
+
+State at least two methods/techniques that can be used to handle missing data. Which approach would you recommend, is suitable, to handle missing values in this dataset? How would you do this in R and provide examples on Taxi data.
+
+### method 1:
+
+Removing Rows: Best for small datasets or when the missing data is minimal. This avoids assumptions but reduces data size.
+
+```{r}
+ # Check for missing values in passenger_count
+sum(is.na(tripdata_df$passenger_count))
+
+# Remove rows with missing values in passenger_count
+tripdata_df <- tripdata_df[!is.na(tripdata_df$passenger_count), ]
+
+# Verify that there are no more missing values in passenger_count
+sum(is.na(tripdata_df$passenger_count))
+
+# Summary of passenger_count after removing missing data
+summary(tripdata_df$passenger_count)
+   
+```
+
+### results:
+
+Check for Missing Values return [1] 0, meaning there are no missing values in the passenger_count column after checking.Rows with missing values in passenger_count are removed using tripdata_df <- tripdata_df[!is.na(tripdata_df$passenger_count), ]. However, since there were no missing value the dataset remains unchanged. Checking again confirms there are still no missing values in the passenger_count column: [1] 0.
+
+### method 2:
+
+Mean Imputation: This method replaces missing values with the mean of the column. It is effective when the missing data is random and not heavily skewed, as it prevents data loss and retains the dataset size.
+
+```{r}
+# Check for missing values in trip_type
+sum(is.na(tripdata_df$trip_type))
+
+# Calculate the mean of trip_type, excluding NA values
+mean_trip <- mean(tripdata_df$trip_type, na.rm = TRUE)
+
+# Perform mean imputation: replace missing values with the mean
+tripdata_df$trip_type[is.na(tripdata_df$trip_type)] <- mean_trip
+
+# Verify that there are no more missing values in trip_type
+sum(is.na(tripdata_df$trip_type))
+
+# Summary of trip_type after imputation
+summary(tripdata_df$trip_type)
+```
+
+### results
+
+sum(is.na(tripdata_df$trip_type)) returns [1], meaning there was 1 missing value in the trip_type column. Then calculates the mean of trip_type, ignoring the missing value. This value (1.023) is used to fill in the missing entry.The missing value in trip_type is replaced with the mean (1.023).Checking again shows no more missing values in trip_type: [1] 0.

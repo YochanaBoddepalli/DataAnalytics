@@ -1,0 +1,264 @@
+---
+title: "R Notebook"
+output:
+  html_document:
+    df_print: paged
+---
+
+### 1Q
+
+Load the data into your R environment directly from the URL. Ensure that you inspect the data, so that you know how to identify the necessary columns.
+
+```{r}
+library(readr)
+library(dplyr)
+# Define the dataset URL
+url <- "https://data.sfgov.org/api/views/rkru-6vcg/rows.csv?accessType=DOWNLOAD"
+
+# Load the dataset into R
+air_traffic_data <- read_csv(url)
+# View the first few rows of the dataset
+head(air_traffic_data)
+
+# Check column names
+colnames(air_traffic_data)
+
+# Get a summary of the dataset
+summary(air_traffic_data)
+
+# Check the structure of the dataset
+str(air_traffic_data)
+```
+
+### 2Q
+
+Filter the dataset to extract all domestic passenger activity that occurred each year, in the month of March. After which calculate the total passengers for each period. Visualize the extracted data, using a line chart; indicate the year on the x-axis and the total passengers on the y-axis. Comment on the visualization. Note: the final/aggregated dataset should have one row for March of each year. Use the extracted data to answer the questions below.
+
+
+This R code first processes the air_traffic_data by extracting the year and month from the Activity Period column. It filters the dataset to include only domestic flights that occurred in March each year. Then, it aggregates the total number of passengers for each year in March and stores the result in march_summary. Finally, it uses ggplot2 to create a line chart showing total domestic passengers in March over time, with a yellow line and dark red points.
+
+```{r}
+library(ggplot2)
+air_traffic_data <- air_traffic_data %>%
+  mutate(
+    Activity_Period = as.character(`Activity Period`),
+    Year = as.integer(substr(Activity_Period, 1, 4)),
+    Month = as.integer(substr(Activity_Period, 5, 6))
+  )
+
+# Filter for Domestic flights in March
+march_domestic <- air_traffic_data %>%
+  filter(`GEO Summary` == "Domestic", Month == 3)
+
+# Summarize total passenger count by year
+march_summary <- march_domestic %>%
+  group_by(Year) %>%
+  summarise(Total_Passengers = sum(`Passenger Count`, na.rm = TRUE)) %>%
+  arrange(Year)
+
+# Plot line chart
+ggplot(march_summary, aes(x = Year, y = Total_Passengers)) +
+  geom_line(color = "yellow", size = 1) +
+  geom_point(color = "darkred", size = 2) +
+  labs(
+    title = "Total Domestic Passengers in March (Each Year)",
+    x = "Year",
+    y = "Total Passengers"
+  ) 
+```
+
+The line chart clearly illustrates yearly trends in domestic passenger traffic during March. There is a general upward trend from around 2004 to 2019, followed by a sharp decline in 2020 and 2021, likely due to the COVID-19 pandemic, and a partial recovery in subsequent years. The dataset has been correctly aggregated, with one row per year, and the visualization effectively communicates fluctuations in March air traffic across time.
+
+
+### 3Q
+
+Forecast the total passenger activity for March 2019, using a simple moving average of the following time periods: 201603, 201703 and 201803. After which, calculate the error (i.e. the difference between the actual and the predicted values for March 2019). Evaluate the results; how does it compare to the actual value for the total passenger count in March 2019?
+
+
+## about the code
+This code filters the dataset to get total March passenger counts for the years 2016, 2017, and 2018, then calculates their simple average as the forecast for March 2019. It retrieves the actual passenger count for March 2019 and calculates the forecast error as the difference between the actual and predicted values. The variables forecast_2019, actual_2019, and error_2019 store the forecasted value, the real 2019 value, and the error respectively.
+
+```{r}
+moving_avg_years <- march_summary %>%
+  filter(Year %in% c(2016, 2017, 2018))
+
+# Calculate Simple Moving Average (SMA)
+forecast_2019 <- mean(moving_avg_years$Total_Passengers)
+
+# Get the actual value for March 2019
+actual_2019 <- march_summary %>%
+  filter(Year == 2019) %>%
+  pull(Total_Passengers)
+
+# Calculate the forecast error
+error_2019 <- actual_2019 - forecast_2019
+
+forecast_2019
+actual_2019
+error_2019
+```
+
+## results
+
+The forecasted value for March 2019 was 3,385,803, while the actual value was 3,449,863, resulting in an error of approximately 64,060 passengers. This indicates that the Simple Moving Average model slightly underestimated the actual value. However, the error is relatively small compared to the scale of the data, suggesting that the SMA provided a reasonably accurate prediction for March 2019.
+
+
+### 4Q
+
+Forecast the total passenger activity for 2019, using a three year weighted moving average. Apply the following weights: 3, 5, and 7 for the respective time periods: 201603, 201703 and 201803. After which, calculate the error and evaluate the result from your prediction. How does it compare to the actual value for the total passenger count in March 2019?
+
+## about the code
+
+This code calculates the Weighted Moving Average (WMA) forecast for March 2019 using the total passenger counts from 2016, 2017, and 2018, applying weights of 3, 5, and 7 respectively. It multiplies each year’s passenger count by its weight, sums the results, and divides by the total weight to get the forecasted value. It then computes the forecast error by subtracting the WMA prediction from the actual 2019 value. The variables wma_2019 and error_wma store the forecast and the forecast error.
+
+```{r}
+weights <- c(3, 5, 7)
+
+# Compute Weighted Moving Average (WMA)
+wma_2019 <- sum(moving_avg_years$Total_Passengers * weights) / sum(weights)
+
+
+# Calculate error and percentage error
+error_wma <- actual_2019 - wma_2019
+
+wma_2019
+error_wma
+
+```
+
+## results
+
+The WMA forecast for March 2019 is closer to the actual value than the simple average if the recent years (like 2018) saw more growth, since the higher weight emphasizes more recent data. If the forecast error (error_wma) is smaller than that from the Simple Moving Average, it shows that WMA was a more accurate model in this case. This makes WMA a better choice when recent trends are more indicative of future values.
+
+### 5Q
+
+Forecast the total passenger activity for 2019 using exponential smoothing (alpha is 0.7). Comment on the prediction for March 2019 with the actual value in the dataset. Note: use data from 2008 to 2018 to build your model.
+
+## about the code
+
+This code applies Exponential Smoothing with α = 0.7 to the March passenger data from 2008 to 2018, giving more weight to recent years. It initializes the forecast with the 2008 value and then recursively applies the smoothing formula to generate forecasts up to 2018. The final forecasted value is used as the prediction for March 2019. The error is calculated by subtracting the predicted value from the actual passenger count in 2019.
+
+```{r}
+library(dplyr)
+
+# Filter for March Domestic data from 2008 to 2018
+march_data_2008_2018 <- march_summary %>%
+  filter(Year >= 2008 & Year <= 2018) %>%
+  arrange(Year)
+alpha <- 0.7
+
+# Initialize forecast vector
+forecast <- numeric(nrow(march_data_2008_2018))
+forecast[1] <- march_data_2008_2018$Total_Passengers[1]  # Start with first actual value
+
+# Apply exponential smoothing formula
+for (i in 2:nrow(march_data_2008_2018)) {
+  forecast[i] <- alpha * march_data_2008_2018$Total_Passengers[i - 1] +
+                 (1 - alpha) * forecast[i - 1]
+}
+
+# Forecast for March 2019
+forecast_2019 <- forecast[length(forecast)]
+
+# Calculate forecast error
+error <- actual_2019 - forecast_2019
+
+forecast_2019
+error
+```
+
+## results
+
+The forecast for March 2019 using exponential smoothing is 3,300,931, while the actual passenger count was 3,449,863, resulting in an error of approximately 148,932 passengers. Although the model underestimates the actual value, the error is moderate considering the dataset scale. This shows that exponential smoothing provides a reasonable forecast, but may slightly lag behind in rapidly increasing trends since it smooths out fluctuations by design.
+
+### 6Q
+
+Build a simple linear regression model using the year and total passenger activity for all data from 2008 to 2018. After which, forecast the total passenger activity for 2019 and 2020. Comment on the results. 
+
+## about the code
+
+This code builds a simple linear regression model using data from 2008 to 2018, where Year is the independent variable and Total_Passengers is the dependent variable. It then defines a function to predict future values using the model and applies it to forecast total passenger counts for 2019 and 2020. The results are stored in forecasted_values, where the first value corresponds to 2019 and the second to 2020.
+
+```{r}
+library(dplyr) 
+
+regression_model_data <- march_summary[march_summary$Year >= 2008 & march_summary$Year <= 2018, ]
+
+# Build the linear regression model
+passenger_model <- lm(Total_Passengers ~ Year, data = regression_model_data)
+
+# Forecast function
+forecast_passengers <- function(model, years) {
+  new_data <- data.frame(Year = years)
+  predict(model, newdata = new_data)
+}
+
+# Forecast for 2019 and 2020
+future_years <- c(2019, 2020)
+forecasted_values <- forecast_passengers(passenger_model, future_years)
+
+forecasted_values[1]
+forecasted_values[2]
+```
+
+## results
+
+The linear regression model forecasts 3,646,905 passengers for March 2019 and 3,778,674 for March 2020. Compared to the actual 2019 value of 3,449,863, the model overestimates by around 197,000 passengers. This suggests that while the model captures the overall upward trend, it may slightly overpredict in recent years, possibly due to stronger growth earlier in the data. The 2020 forecast seems reasonable based on past trends, but in reality, that year was affected by the COVID-19 pandemic, which would cause a significant drop in air traffic — something a linear model cannot predict.
+
+### 7Q
+
+Calculate the mean squared error (MSE) for the models in (5 and 6) above based on the data from 2008 to 2018. Perform this step by step, using each model to make a forecast for each given time period, then calculate the squared error for each observation. After which average the squared errors. Which model has the smallest (MSE)? Note: do not use any libraries in your calculations.
+
+## about the code
+
+This code calculates the Mean Squared Error (MSE) for two models — Exponential Smoothing (from Question 5) and Linear Regression (from Question 6) — using data from 2008 to 2018. Exponential smoothing is manually applied with α = 0.7, and predictions are made step-by-step starting from the 2008 actual value. Linear regression forecasts are calculated using the least squares formula, and both models’ predictions are compared to actual values to compute MSE. Finally, the model with the lower MSE is identified.
+
+```{r}
+training_years <- march_summary$Year[march_summary$Year >= 2008 & march_summary$Year <= 2018]
+training_passengers <- march_summary$Total_Passengers[march_summary$Year >= 2008 & march_summary$Year <= 2018]
+
+# Function to calculate MSE
+calculate_mse <- function(actual, predicted) {
+  mean((actual - predicted)^2)
+}
+
+exponential_smoothing_forecast <- function(values, alpha) {
+  n <- length(values)
+  forecast <- numeric(n)
+  forecast[1] <- values[1]
+  for (i in 2:n) {
+    forecast[i] <- alpha * values[i - 1] + (1 - alpha) * forecast[i - 1]
+  }
+  return(forecast)
+}
+
+alpha <- 0.7
+exp_forecast <- exponential_smoothing_forecast(training_passengers, alpha)
+exp_mse <- calculate_mse(training_passengers[2:length(training_passengers)], exp_forecast[2:length(exp_forecast)])
+
+
+linear_regression_forecast <- function(x, y) {
+  x_bar <- sum(x) / length(x)
+  y_bar <- sum(y) / length(y)
+  slope <- sum((x - x_bar) * (y - y_bar)) / sum((x - x_bar)^2)
+  intercept <- y_bar - slope * x_bar
+  predicted <- intercept + slope * x
+  return(predicted)
+}
+
+lin_forecast <- linear_regression_forecast(training_years, training_passengers)
+lin_mse <- calculate_mse(training_passengers, lin_forecast)
+
+exp_mse
+lin_mse
+
+model_names <- c("Exponential Smoothing", "Linear Regression")
+best_model <- model_names[which.min(c(exp_mse, lin_mse))]
+best_model
+```
+
+### results
+
+These results show that the Linear Regression model has a significantly lower MSE, meaning it was more accurate in capturing the trend of passenger activity from 2008 to 2018. The higher error in the exponential smoothing model could be due to its sensitivity to older values and smoothing lag. Therefore, in this case, Linear Regression is the better model for forecasting based on historical patterns.
+
+

@@ -1,0 +1,243 @@
+---
+title: "Assignment-5"
+output:
+  html_document:
+    df_print: paged
+---
+
+### question 1
+
+Load the XML data directly from the URL below into a data frame (or tibble) and display the dimensions of the data.
+
+## About the code
+
+The code first loads the RCurl and XML libraries, which are essential for retrieving and parsing XML data. It then fetches the XML content from the given URL using the getURL() function and parses it into an XML object with xmlParse(). To extract relevant data, it selects all <member> nodes under <contact_information> using getNodeSet(), which represents individual senators' contact details. The xmlToDataFrame() function then converts these nodes into a structured data frame, making the information easier to analyze. Finally, the dim(xml_data) function returns the dimensions of the data, and head(xml_data) prints the first few rows for verification.
+
+```{r}
+library(RCurl)
+library(XML)
+
+# Fetch XML content
+url <- "https://www.senate.gov/general/contact_information/senators_cfm.xml"
+xml_dataset <- getURL(url)
+
+# Parse XML
+xml_file <- xmlParse(xml_dataset)
+
+# Extract relevant nodes
+xml_data <- xmlToDataFrame(nodes = getNodeSet(xml_file, "//contact_information/member"))
+
+# Display results
+dim(xml_data)
+head(xml_data)
+```
+
+
+### question 2
+
+Construct a regular expression (regex) to extract only the first, last names, and party (D,R,I) of each senator; the regex should remove their middle initial and/or suffix e.g. remove Jr. III, etc. Ensure that the updated names are reflected in the dataframe.
+
+
+## about the code
+
+The code loads dplyr and stringr for data manipulation and string processing. It defines clean_first_name(), which removes middle initials from first names, and extract_senator_info(), which uses a regex to extract last names and party affiliations while ignoring suffixes like "Jr." or "III." These functions are applied to the xml_data dataframe to clean and structure the names properly.The script checks if member_full and first_name columns exist before applying transformations. It then creates a new dataframe, senator_data, containing only first_name, last_name, and party, ensuring that senator names are properly formatted and simplified.
+
+```{r}
+library(dplyr)
+library(stringr)
+
+# Function to clean first names 
+clean_first_name <- function(name) {
+  if (is.na(name) || name == "") {
+    return(NA)
+  }
+  str_trim(str_replace(name, "\\s+[A-Z]\\.?$", ""))  # Removes middle initials
+}
+
+# Function to extract last name and party
+extract_senator_info <- function(member_full) {
+  match <- str_match(member_full, "^([A-Za-z'-]+)\\s+\\((D|R|I)-[A-Z]{2}\\)$")
+  if (is.na(match[1])) {
+    return(c(NA, NA))
+  }
+  return(c(match[2], match[3]))  
+}
+
+# Ensure member_full column exists
+if ("member_full" %in% names(xml_data)) {
+  senator_info <- t(sapply(xml_data$member_full, extract_senator_info))
+  xml_data$last_name <- senator_info[, 1]
+  xml_data$party <- senator_info[, 2]
+}
+
+# Ensure first_name column exists
+if ("first_name" %in% names(xml_data)) {
+  xml_data$first_name <- vapply(xml_data$first_name, clean_first_name, character(1))
+}
+
+# Select only relevant columns
+senator_data <- xml_data %>% select(first_name, last_name, party)
+
+print(senator_data)
+```
+
+
+### question 3
+
+Create a function called senatorsByState() which takes the two letter abbreviation for a US State as its input argument and displays the first name, last name and party of each senator for the selected state. For example, if the user enters ‘MA’ your function should display a message that is similar to the
+following: “The senators for MA are: Edward Markey, Democratic Party and Elizabeth Warren, Democratic Party”
+
+## about the code
+
+The code defines the function senatorsByState() to filter and display senators based on a given state abbreviation. It first filters xml_data for rows where the state column matches the input and selects the first_name, last_name, and party columns. If no senators are found, it prints a message stating that no senators exist for the given state. Otherwise, it formats the senator names along with their party affiliations (Democratic, Republican, or Independent) and prints a message listing the senators from that state.
+
+```{r}
+library(dplyr)
+library(stringr)
+
+# Define the function
+senatorsByState <- function(state_abbr) {
+  # Filter data for the selected state
+  senators <- xml_data %>%
+    filter(state == state_abbr) %>%
+    select(first_name, last_name, party)
+
+  if (nrow(senators) == 0) {
+    message <- paste("No senators found for", state_abbr)
+    print(message)
+  } else {
+    
+    senator_list <- apply(senators, 1, function(sen) {
+      paste(sen["first_name"], sen["last_name"], 
+            ifelse(sen["party"] == "D", "Democratic Party",
+                   ifelse(sen["party"] == "R", "Republican Party", 
+                          "Independent Party")))
+    })
+    
+    message <- paste("The senators for", state_abbr, "are:", paste(senator_list, collapse = " and "))
+    print(message)
+  }
+}
+
+senatorsByState("MA")
+senatorsByState("TX")
+```
+
+## results
+
+The results show correctly formatted messages based on the state input. For "MA", the output lists "Edward Markey" and "Elizabeth Warren" as Democratic senators. Similarly, for "TX", the function returns "John Cornyn" and "Ted Cruz" as Republican senators.
+
+### question 4
+
+Perform steps to tidy the data and the prepared data should be divided across two tibbles named country_name and indicator_data. The country_name tibble should contain the country name and country code (ensure that you remove duplicates), and the indicator_data tibble should include the country_code, year, and value. Note: Tidy the data using pivot_longer(), pivot_wider() and separate(), where applicable.
+
+## about the code
+
+The code loads two datasets, renames columns for consistency, and prepares two tibbles: country_name and indicator_data. The country_name tibble is created by selecting and deduplicating the country code and name from the metadata. The indicator_data tibble is prepared by reshaping the unemployment dataset using pivot_longer(), converting year values to numeric format, and selecting relevant columns for a clean and structured dataset.
+
+```{r}
+# Load necessary libraries
+library(tidyverse)
+
+# Load the datasets 
+country_meta <- read.csv("Country Meta-Data-1.csv", header = TRUE)
+unemployment_data <- read.csv("Ratio Of Female To Male Youth Unemployment Rate -1.csv", skip = 4, header = TRUE)
+
+# Check column names
+colnames(country_meta)
+colnames(unemployment_data)
+
+# Rename columns to ensure correct order and naming convention
+names(country_meta)[1:2] <- c("Country_Code", "Country_Name")
+
+# Prepare the country_name tibble (remove duplicates)
+country_name <- country_meta %>%
+  select(Country_Code, Country_Name) %>%
+  distinct()
+
+# Prepare the indicator_data tibble
+indicator_data <- unemployment_data %>%
+  pivot_longer(cols = -c(Country.Name, Country.Code, Indicator.Name, Indicator.Code), 
+               names_to = "Year", values_to = "Value") %>%
+  mutate(Year = as.integer(str_remove(Year, "X"))) %>%
+  select(Country_Code = Country.Code, Year, Value)
+
+# Display the tibbles
+print(country_name)
+print(indicator_data)
+
+```
+
+
+### question 5
+
+Select five countries from each of the following continents: North America, Asia and Middle East. Visualize their respective data from the last 20 years using a line chart; use facet_wrap to display the data for each continent in its own chart. Explain your observations about the ratio of female to male youth unemployment rate in the selected regions
+
+## about the code
+
+The code reads a dataset on female-to-male youth unemployment ratios, reshapes it from wide to long format, and assigns countries to three continents: North America, Asia, and the Middle East. It then filters out irrelevant data and visualizes trends using ggplot2, with a line chart showing changes in unemployment ratios over time. The facet_wrap() function separates the plots by continent, while colors differentiate countries for better readability. Labels and a minimal theme enhance clarity.
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(tidyverse)
+
+# Read the dataset 
+df_unemployment <- read.csv("Ratio Of Female To Male Youth Unemployment Rate -1.csv", skip = 4, header = TRUE)
+unique(df_unemployment$Country.Name)
+# Reshape data from wide to long format
+df_long <- df_unemployment %>%
+  pivot_longer(cols = starts_with("X"), names_to = "Year", values_to = "Ratio") %>%
+  mutate(Year = as.integer(sub("X", "", Year)))  # Convert Year to numeric
+
+# Add a continent column
+df_long <- df_long %>%
+  mutate(Continent = case_when(
+    Country.Name %in% c("United States", "Canada", "Mexico", "Guatemala", "Honduras") ~ "North America",
+    Country.Name %in% c("China", "India", "Japan", "Korea, Rep.", "Indonesia") ~ "Asia",
+    Country.Name %in% c("Saudi Arabia", "Iran, Islamic Rep.", "Turkey", "United Arab Emirates", "Israel") ~ "Middle East"
+  )) %>%
+  filter(!is.na(Continent)) 
+
+# Plot the data using ggplot2
+ggplot(df_long, aes(x = Year, y = Ratio, color = Country.Name)) +
+  geom_line(size = 1) +
+  facet_wrap(~Continent, scales = "free_y") +
+  labs(title = "Ratio of Female to Male Youth Unemployment Rate (1991-2020)",
+       x = "Year", y = "Ratio",
+       color = "Country") +
+  theme_minimal()
+```
+
+## results
+
+The results show that Middle Eastern countries have the highest female-to-male youth unemployment ratios, often exceeding 200, indicating significant gender disparity. In Asia, trends vary, with some countries showing progress toward parity while others fluctuate. North America has the most stable and balanced ratios, staying mostly below 100, suggesting a relatively equal labor market for young men and women. The stark differences highlight how regional factors influence youth employment opportunities.
+
+```{r}
+# Load necessary libraries
+library(ggplot2)
+library(dplyr)
+
+# country code for each continent
+north_america <- c("USA", "CAN", "MEX", "GTM", "PAN")
+asia <- c("CHN", "IND", "JPN", "KOR", "PHL")
+middle_east <- c("SAU", "IRN", "TUR", "ISR", "JOR")
+
+# Filter data for the last 20 years
+filtered_data <- indicator_data %>%
+  filter(Country_Code %in% c(north_america, asia, middle_east), as.numeric(Year) >= 2003)
+
+# Adding continent column to facet
+filtered_data$Continent <- "North America"
+filtered_data$Continent[filtered_data$Country_Code %in% asia] <- "Asia"
+filtered_data$Continent[filtered_data$Country_Code %in% middle_east] <- "Middle East"
+
+# Plot the data
+ggplot(filtered_data, aes(x = as.numeric(Year), y = Value, color = Country_Code)) +
+  geom_line(size = 1) +
+  facet_wrap(~ Continent) +  
+  labs(title = "Ratio of Female to Male Youth Unemployment Rate",
+       x = "Year",
+       y = "Unemployment Ratio") +
+  theme_minimal()
+```

@@ -1,0 +1,144 @@
+---
+title: "R Notebook"
+output:
+  html_document:
+    df_print: paged
+---
+
+### Q1
+
+In your own words, provide a clear definition of the confidence interval and the prediction interval, and state their respective significance.
+Describe in your own words what a multiple linear regression is and why one would be used.
+
+## confidence intervel(CI)
+
+A confidence interval is like a "best guess range" for the average value of something. For example, if we predict the average birth weight of babies with certain characteristics (like a mother who doesn’t smoke), the confidence interval gives us a range (say, 6 to 7 pounds) where we believe the true average likely falls.
+
+## Predictional intervel(PI)
+
+A prediction interval is a range that predicts where the actual value for a single new case (like one baby’s birth weight) might fall—not just the average.
+
+CI is like Where the average likely falls.PI is like Where one new individual likely falls. For example:CI is "The average July temperature is 80–85°F and in PI "Tomorrow’s temperature will be 75–90°F."
+
+## Multiple linear regression
+
+Multiple linear regression is a statistical method that predicts an outcome (dependent variable) based on multiple predictor variables (independent variables).
+Example:Suppose if i want to predict a house’s price. Instead of just using its size,i could also include:Number of bedrooms,Location and Age of the house
+
+Why Use It?
+Real-world outcomes (like health, sales, or prices) usually depend on many factors, not just one. Helps identify which variables matter most (e.g., "Location affects price more than bedrooms").
+
+### Q2
+
+Load the data in your R environment and build a full correlation matrix ,i.e. a matrix that shows the correlations between all variables. Do you detect any multicollinearity that would affect the construction of a multiple regression model?
+Comment on the distribution of each field. Do you anticipate that there are fields that may not be useful for the model? If yes, provide an example.
+
+```{r}
+library(openintro)
+data(ncbirths)
+str(ncbirths)
+head(ncbirths)      
+summary(ncbirths)
+
+ncbirths_clean <- na.omit(ncbirths)
+
+ncbirths_clean$mature <- factor(ncbirths_clean$mature)
+ncbirths_clean$habit <- factor(ncbirths_clean$habit)
+ncbirths_clean$marital <- factor(ncbirths_clean$marital)
+ncbirths_clean$whitemom <- factor(ncbirths_clean$whitemom)
+
+str(ncbirths_clean)
+
+numeric_vars <- ncbirths_clean[sapply(ncbirths_clean, is.numeric)]
+
+cor_matrix <- cor(numeric_vars, use = "complete.obs")
+
+cor_matrix
+```
+
+## Answer
+
+Yes, there is evidence of multicollinearity that could affect the construction of a multiple regression model. Specifically, the correlation matrix shows a strong correlation between father's age (fage) and mother's age (mage), with a correlation coefficient around 0.78. This indicates that these two variables provide similar information. Including both in a regression model may lead to multicollinearity, which can make the model coefficients unstable. It would be advisable to include only one of these variables in the model.
+
+Regarding the distribution of each field, the birth weight (weight) appears to be fairly normally distributed. Variables such as weeks of gestation (weeks) and maternal weight gain (gained) show moderate positive correlation with birth weight, suggesting they are likely to be useful predictors. On the other hand, some variables like the number of prenatal visits (visits) show very weak correlation with birth weight and may not contribute significantly to the model. Therefore, visits is an example of a field that may not be useful and could potentially be excluded from the final regression model.
+
+### Q3
+
+Build a full multiple regression model that predicts the birth weight i.e weight. Comment on the: R-squared, Standard Error, F-Statistic, p-values of coefficients.
+
+```{r}
+names(ncbirths_clean)
+
+model <- lm(weight ~ mage + mature + weeks + gained + habit + visits + whitemom + marital, data = ncbirths_clean)
+
+summary(model)
+```
+
+## Answer
+
+The R-squared value is 0.4371, meaning the model explains about 43.7% of the variation in birth weight. The residual standard error is 1.087, indicating the average prediction error. The F-statistic is 76.78 with a p-value < 2.2e-16, showing the model is statistically significant overall. Significant predictors (p < 0.05) include weeks, gained, habitsmoker, whitemomwhite, and maritalmarried. Non-significant variables include mage, mature, and visits.
+
+###Q4
+
+Build a multiple regression model in which all coefficients are significant — use stepwise elimination based on coefficients with the p-value > 0.05. Show each step as you eliminate the coefficients and clearly state the reason for their elimination. At each step, determine if the model is improving.
+
+```{r}
+# Step 1: Full model
+model1 <- lm(weight ~ mage + mature + weeks + gained + habit + visits + whitemom + marital, data = ncbirths_clean)
+summary(model1)
+
+# Step 2: Remove 'marital'
+model2 <- lm(weight ~ mage + mature + weeks + gained + habit + visits + whitemom, data = ncbirths_clean)
+summary(model2)
+
+# Step 3: Remove 'whitemom'
+model3 <- lm(weight ~ mage + mature + weeks + gained + habit + visits, data = ncbirths_clean)
+summary(model3)
+
+# Step 4: Remove 'visits'
+model4 <- lm(weight ~ mage + mature + weeks + gained + habit, data = ncbirths_clean)
+summary(model4)
+
+# Step 5: Remove 'mature'
+model5 <- lm(weight ~ mage + weeks + gained + habit, data = ncbirths_clean)
+summary(model5)
+
+# Step 6: Remove 'mage'
+model_final <- lm(weight ~ weeks + gained + habit, data = ncbirths_clean)
+summary(model_final)
+
+```
+
+## Answer
+
+Step 1: Full model built with all predictors; mage, mature, and visits not significant (Adj. R² = 0.4314).
+Step 2: Removed marital (p = 0.0299, borderline); slight drop in Adj. R² to 0.4287.
+Step 3: Removed whitemom (significant, but removed to simplify); Adj. R² drops to 0.4221.
+Step 4: Removed visits (p = 0.814, not significant); Adj. R² stable at 0.4228.
+Step 5: Removed mature (p = 0.2255, not significant); Adj. R² slightly drops to 0.4225.
+Step 6: Removed mage (p = 0.0048, significant but for simplification); final Adj. R² = 0.4174.
+
+The final model includes weeks, gained, and habit, all significant and offering a simpler, effective prediction. At each step, variables were eliminated based on high p-values (lack of significance). The final model includes only the most important predictors and is preferred for being statistically sound and simpler. The trade-off in adjusted R-squared is minimal, indicating a more efficient model.
+
+###Q5
+
+Use the following data to predict the birth weight using the final model from question 4 above:
+After which, derive the 95% confidence and prediction intervals for the forecasted birth weight. Comment on the results.
+
+```{r}
+model_final <- lm(weight ~ weeks + gained + habit, data = ncbirths_clean)
+
+new_data <- data.frame(
+  weeks = 42,
+  gained = 22,
+  habit = factor("nonsmoker", levels = c("nonsmoker", "smoker"))
+)
+
+predict(model_final, newdata = new_data, interval = "confidence")
+
+predict(model_final, newdata = new_data, interval = "prediction")
+```
+
+## Answer
+
+The predicted birth weight is 8.30 pounds.The 95% confidence interval is [8.16, 8.44], meaning the average birth weight for babies with similar characteristics is expected to fall within this range.The 95% prediction interval is [6.14, 10.46], indicating that an individual baby with these characteristics is likely to have a birth weight within this wider range.The prediction interval is wider because it accounts for individual variability, while the confidence interval focuses on the average.

@@ -1,0 +1,268 @@
+---
+title: "Assignment 6"
+output:
+  html_document:
+    df_print: paged
+---
+
+### Bonus 
+
+What is the average runtime for the thriller movie genre?
+
+## about the code 
+
+The code connects to an SQLite database (imdb-1.db) using the DBI and RSQLite libraries. It runs a SQL query that selects the average runtime of all movies where the genre is "Thriller" from the movie_info table. The result is stored in avg_runtime_thriller and then printed to display the computed average. Finally, the database connection is closed using dbDisconnect(con) to free resources.
+
+```{r}
+library(DBI)
+library(RSQLite)
+
+# Connect to the correct database
+con <- dbConnect(RSQLite::SQLite(), dbname = "imdb-1.db")
+
+# Query to calculate the average runtime for thriller movies
+query <- "SELECT AVG(Runtime) AS avg_runtime FROM movie_info WHERE Genre = 'Thriller';"
+
+# Execute query and fetch result
+avg_runtime_thriller <- dbGetQuery(con, query)
+
+avg_runtime_thriller
+```
+
+### question 1(1)
+
+Create a table named director_info using SQLite; the columns are: Director_ID, and Director_Name. The Director_ID should be the primary key.
+
+## about the code
+
+
+```{r}
+library(tidyverse)
+# Connect to SQLite database
+con <- dbConnect(RSQLite::SQLite(), dbname = "imdb-1.db")
+
+# Drop the existing table to avoid duplicate conflicts
+dbExecute(con, "DROP TABLE IF EXISTS director_info;")
+
+# Create table with PRIMARY KEY
+dbExecute(con, "CREATE TABLE director_info (
+                Director_ID INTEGER PRIMARY KEY,
+                Director_Name TEXT);")
+
+# Read CSV into dataframe
+directors_df <- read_csv("directors-1-1.csv")
+
+# Write data to the table (overwrite ensures no duplication issues)
+dbWriteTable(con, "director_info", directors_df, append = TRUE, row.names = FALSE)
+
+# Verify by displaying first few rows
+print(dbGetQuery(con, "SELECT * FROM director_info LIMIT 5;"))
+
+```
+
+### question 1(2)
+
+Import the entire data from the CSV file into the director_info table using the SQLite .import command (see helpful resources above). Verify that your data was imported correctly.
+
+```{r}
+# Connect to the SQLite database
+con <- dbConnect(SQLite(), "imdb-1.db")
+
+# Verify the number of rows imported
+total_rows <- dbGetQuery(con, "SELECT COUNT(*) AS total_rows FROM director_info;")
+total_rows
+
+# Verify the first few rows of the imported data
+director_table_check <- dbGetQuery(con, "SELECT * FROM director_info LIMIT 5;")
+director_table_check
+```
+
+### question 2(1)
+
+Count the number of rows in the movie_info and director_info tables.
+
+```{r}
+# Connect to the SQLite database
+con <- dbConnect(RSQLite::SQLite(), "imdb-1.db")
+
+# Count the number of rows in movie_info table
+movie_count <- dbGetQuery(con, "SELECT COUNT(*) AS total_rows FROM movie_info;")
+movie_count
+
+# Count the number of rows in director_info table
+director_count <- dbGetQuery(con, "SELECT COUNT(*) AS total_rows FROM director_info;")
+director_count
+```
+
+### question 2(2)
+
+How many movies were released between 2010 and 2020 (inclusive)? Visualize the results.
+
+## about the code
+
+The code first retrieves the column names from the movie_info table to verify the correct structure of the database. Then, it runs a SQL query to count the number of movies released between 2010 and 2020 by grouping the results by Release_Year and ordering them chronologically. The query result, stored in movies_per_year, contains the count of movies for each year. Finally, a bar chart is generated using ggplot2, where the x-axis represents the years and the y-axis shows the number of movies, with black-colored bars and a minimalistic theme for better visualization.
+
+```{r}
+library(ggplot2)
+
+# Get column names from movie_info table
+col_names <- dbListFields(con, "movie_info")
+
+# Print column names
+col_names
+
+# Corrected query to count movies released each year between 2010 and 2020
+query <- "
+SELECT Release_Year, COUNT(*) AS Movie_Count
+FROM movie_info
+WHERE Release_Year BETWEEN 2010 AND 2020
+GROUP BY Release_Year
+ORDER BY Release_Year;
+"
+movies_per_year <- dbGetQuery(con, query)
+
+# Display the result
+movies_per_year
+
+# Visualize the result
+ggplot(movies_per_year, aes(x = factor(Release_Year), y = Movie_Count)) +
+  geom_bar(stat = "identity", fill = "black") +
+  labs(title = "Movies Released Between 2010 and 2020",
+       x = "Year",
+       y = "Number of Movies") +
+  theme_minimal()
+```
+
+
+### question 2(3)
+
+What is the minimum, average and maximum ratings for “Action” movies. Ensure that you query the genre using wild cards.
+
+## about the code
+
+The code executes a SQL query to retrieve the minimum, average, and maximum IMDb ratings for movies that belong to the "Action" genre. It uses the LIKE '%Action%' condition with wildcards to ensure that it captures movies where "Action" appears anywhere in the Genre column, including cases where it is combined with other genres (e.g., "Action, Adventure"). The query applies the aggregation functions MIN(), AVG(), and MAX() on the IMDB_Rating column to compute the required statistics. Finally, the results are stored in action_ratings and printed for analysis.
+
+```{r}
+# Query to find min, avg, and max ratings for Action movies using wildcards
+query <- "
+SELECT 
+  MIN(IMDB_Rating) AS Min_Rating,
+  AVG(IMDB_Rating) AS Avg_Rating,
+  MAX(IMDB_Rating) AS Max_Rating
+FROM movie_info
+WHERE Genre LIKE '%Action%';
+"
+
+# Execute query
+action_ratings <- dbGetQuery(con, query)
+
+# Print results
+action_ratings
+```
+
+
+### question 2(4)
+
+What are the 25 highest-grossing movies within the dataset? Display the title, genre and gross.
+
+## about the code
+
+The code connects to an SQLite database (imdb-1.db) and runs a SQL query to retrieve the 25 highest-grossing movies from the movie_info table. It selects the columns Series_Title (movie title), Genre, and Gross, ensuring that the Gross values are converted to integers by removing commas (REPLACE(Gross, ',', '')). The query filters out NULL or missing ('NA') values in the Gross column and then orders the results in descending order to get the highest-grossing movies. Finally, the query limits the output to 25 movies, and the results are stored in highest_grossing_movies and displayed.
+
+```{r}
+# Load necessary libraries
+library(DBI)
+library(RSQLite)
+# Connect to the SQLite database
+con <- dbConnect(SQLite(), "imdb-1.db")
+query <- "
+SELECT Series_Title, Genre, 
+       CAST(REPLACE(Gross, ',', '') AS INTEGER) AS Gross
+FROM movie_info
+WHERE Gross IS NOT NULL AND Gross != 'NA'
+ORDER BY Gross DESC
+LIMIT 25;
+"
+highest_grossing_movies <- dbGetQuery(con, query)
+highest_grossing_movies
+```
+
+### question 2(5)
+
+Which directors have the highest-grossing movies. Display the director name and the total gross. Ensure that you join the necessary tables. Visualize the results using a Bar chart.
+
+## about the code
+
+The code retrieves the top 10 highest-grossing directors by summing up the total box office earnings of their movies. It joins the movie_info and director_info tables using Director_ID to match each movie with its respective director. The SUM() function is used to calculate the total gross earnings for each director after converting the Gross column from a comma-separated string to an integer. The results are sorted in descending order of total gross revenue, and the top 10 directors are displayed. Finally, a bar chart is created using ggplot2, where directors are plotted on the y-axis and their total gross earnings on the x-axis, with the bars flipped for better readability.
+
+```{r}
+# Query to get directors with the highest total gross
+query <- "
+SELECT d.Director_Name, 
+       SUM(CAST(REPLACE(m.Gross, ',', '') AS INTEGER)) AS Total_Gross
+FROM movie_info m
+JOIN director_info d ON m.Director_ID = d.Director_ID
+WHERE m.Gross IS NOT NULL AND m.Gross != 'NA'
+GROUP BY d.Director_Name
+ORDER BY Total_Gross DESC
+LIMIT 10;
+"
+
+# Execute query
+highest_grossing_directors <- dbGetQuery(con, query)
+highest_grossing_directors
+
+# Visualize results using ggplot2
+ggplot(highest_grossing_directors, aes(x = reorder(Director_Name, Total_Gross), y = Total_Gross)) +
+  geom_bar(stat = "identity", fill = "pink") +
+  coord_flip() +
+  scale_y_continuous(labels = scales::comma) +  # Format y-axis with commas
+  labs(title = "Top 10 Directors with the Highest-Grossing Movies",
+       x = "Director",
+       y = "Total Gross Revenue") +
+  theme_minimal()
+```
+
+### question 2(6)
+
+Create a function called verifyDirector() that takes a director name as its argument, and queries the database to check if the director exists. Your function should display a message to notify the user if the director was found or not.
+
+## about the code
+
+The code defines a function verifyDirector() that checks whether a given director's name exists in the director_info table of an SQLite database (imdb-1.db). The function first establishes a database connection and executes a parameterized SQL query that counts how many times the given director appears in the table. It then disconnects from the database to free resources. Based on the result, the function prints a message indicating whether the director was found or not found in the database. The use of parameterized queries helps prevent SQL injection and ensures safe execution.
+
+```{r}
+library(DBI)
+library(RSQLite)
+
+# Define the verifyDirector function
+verifyDirector <- function(director_name) {
+  # Connect to the SQLite database
+  con <- dbConnect(SQLite(), "imdb-1.db")
+  
+  # SQL query to check if the director exists (without modifying case)
+  query <- "
+  SELECT COUNT(*) AS Director_Count
+  FROM director_info
+  WHERE Director_Name = ?;
+  "
+  
+  # Execute query using parameterized query to avoid SQL injection
+  result <- dbGetQuery(con, query, params = list(director_name))
+  
+  # Disconnect from the database
+  dbDisconnect(con)
+  
+  # Check if director exists and return an appropriate message
+  if (result$Director_Count > 0) {
+    message(paste("Director", director_name, "was found in the database."))
+  } else {
+    message(paste("Director", director_name, "was NOT found in the database."))
+  }
+}
+# Example
+verifyDirector("Aamir Khan")
+verifyDirector("aamir khan")
+```
+
+

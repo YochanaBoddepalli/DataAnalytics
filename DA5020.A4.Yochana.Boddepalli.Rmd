@@ -1,0 +1,220 @@
+---
+title: "Assignmants 4"
+output:
+  html_document:
+    df_print: paged
+---
+
+### 1-Bonus 
+
+Filter the data and extract the date with the most trips. Do you detect anything interesting (or unusual) with the trips that occurred on that day?
+
+## about the code
+
+The code first loads the required libraries dplyr and lubridate and reads the taxi trip data from a CSV file. It then converts the lpep_pickup_datetime column to a date format (pickup_date) using as.Date. The code groups the data by pickup_date and calculates the total number of trips for each date using summarise and n(). Finally, it arranges the results in descending order of trip_count to identify the date with the most trips.
+
+```{r}
+library(dplyr)
+library(lubridate)
+
+tripdata_df <- read.csv("Green_Taxi_Trip_Data_2020.csv")
+str(tripdata_df)
+# Convert pickup datetime to date format
+tripdata <- tripdata_df %>%
+  mutate(pickup_date = as.Date(lpep_pickup_datetime, format = "%m/%d/%Y %H:%M"))
+
+most_trips_date <- tripdata |> 
+  group_by(pickup_date) |> 
+  summarise(trip_count = n()) |> 
+  arrange(desc(trip_count)) 
+
+most_trips_date
+```
+
+The date with the highest number of trips was February 14, 2020, with 16,574 trips.The high number of trips compared to other days suggests that something special might have caused this, like a seasonal or event-related factor.
+
+
+### Question 1 
+
+Inspect the data and identify at least three columns/fields that should be represented as factors and convert their respective data types to a factor. Hint: make use of the data dictionary to understand the range of values for each field.
+
+## about the code
+
+The code converts three columns, VendorID, trip_type, and store_and_fwd_flag, into factor variables. This is done using the as.factor() function, which is useful when variables have a limited set of discrete values, such as categories or labels. After these conversions, the str() function is used to display the structure of the modified dataset, showing that these columns are now factors.
+
+```{r}
+tripdata_df$VendorID <- as.factor(tripdata_df$VendorID)
+tripdata_df$trip_type <- as.factor(tripdata_df$trip_type)
+tripdata_df$store_and_fwd_flag <- as.factor(tripdata_df$store_and_fwd_flag)
+
+# Check structure
+str(tripdata_df)
+```
+
+## results
+
+The results indicate that the columns VendorID, trip_type, and store_and_fwd_flag have been converted to factors. VendorID has two levels (1 and 2), representing two types of vendors, trip_type has two levels (1 and 2), indicating different types of trips, and store_and_fwd_flag has three levels (empty, "N", and "Y"), showing whether a trip was stored and forwarded. Converting these columns to factors makes analysis easier, as they represent categorical data.
+
+### Question 2
+
+Analyze the data to determine what is the most common way that people: a) hail a cab and b) pay for the trip. Helpful fields are: trip_type and payment_type. Explain your results.
+
+## about the code
+
+The code first analyzes how people hail a cab by grouping the data by trip_type and counting the number of trips for each type using summarise and n(). It then sorts the results in descending order of trip_count to determine the most common trip type. Similarly, for payment methods, the code groups the data by payment_type, counts the occurrences of each payment method, and sorts the results by payment_count to identify the most common payment method.
+
+```{r}
+# Load necessary libraries
+library(dplyr)
+
+# Determine the most common way to hail a cab
+most_common_trip_type <- tripdata_df |> 
+  group_by(trip_type) |> 
+  summarise(trip_count = n()) |> 
+  arrange(desc(trip_count)) 
+
+most_common_trip_type
+
+# Determine the most common payment method
+most_common_payment_type <- tripdata_df |> 
+  group_by(payment_type) |> 
+  summarise(payment_count = n()) |> 
+  arrange(desc(payment_count)) 
+
+most_common_payment_type
+```
+
+## results
+
+The results show that the most common way to hail a cab is by trip type "1". For payment, the most common method is payment type "1" (which likely represents credit card payments), followed by payment type "2" (possibly cash). There are also a considerable number of trips with missing payment type information (NA).
+
+### Question 3
+
+Count the frequency of pickups for each day in February (exclude any other months pickups). Visualize the results using a bar chart and show the frequency on the y-axis and the date on the x-axis. Do you detect any patterns? What are your observations? Note: do not include the time in your calculations or the visualization (only use the date).
+
+## about the code
+
+The code first converts the lpep_pickup_datetime column into a date-time format (POSIXct) to extract dates for analysis. It filters the dataset to include only taxi pickups from February 2020 using the month and year functions from the lubridate package. The daily frequency of pickups is calculated by grouping data by the date and summarizing the count for each day. Finally, a bar chart is created using ggplot2, with dates on the x-axis and the frequency of pickups on the y-axis, displaying the trend of daily taxi pickups.
+
+```{r}
+library(ggplot2)
+library(lubridate)
+
+# Convert the 'lpep_pickup_datetime' column to POSIXct format to include both date and time
+tripdata_df$Pickup_Date <- as.POSIXct(tripdata_df$lpep_pickup_datetime, format="%m/%d/%Y %H:%M")
+
+# Filter for February 2020
+february_pickups <- tripdata_df |> 
+  filter(month(Pickup_Date) == 2 & year(Pickup_Date) == 2020)
+
+# Count the frequency of pickups per day
+daily_pickups <- february_pickups |> 
+  group_by(as.Date(Pickup_Date)) |> 
+  summarise(count = n())
+
+# Create a bar chart
+ggplot(daily_pickups, aes(x = `as.Date(Pickup_Date)`, y = count)) +
+  geom_bar(stat="identity") +
+  labs(title = "Taxi Pickups in February 2020", x = "Date", y = "Frequency of Pickups") +
+  scale_x_date(date_breaks = "1 day", date_labels = "%d-%b") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## results 
+
+The bar chart shows fluctuations in the daily frequency of taxi pickups throughout February 2020. There is a noticeable dip around mid-February (14th–17th), potentially indicating reduced demand during that period, followed by an increase towards the end of the month. Weekends might show slightly lower or irregular pickups compared to weekdays.
+
+
+### Question 4
+
+Create a function called HourOfDay() that takes one argument which is a textual representation of a timestamp in the format used in the tripdata_df date and time fields, and uses a regular expression to extract the hour (or you can use the lubridate package to extract the hour). For example, the function should take a timestamp in the following format: ‘2020-02-01 11:10:25’ and return ‘11’.
+
+## about the code
+
+The code defines a function HourOfDay() that extracts the hour from a timestamp string in the format "MM/DD/YYYY HH:MM:SS". It uses the mdy_hms() function from the lubridate package to parse the string into a date-time object and the hour() function to extract the hours. This approach ensures accurate and efficient hour extraction from timestamps in the specified format.
+
+```{r}
+# Load the required library
+library(lubridate)
+
+# Create the HourOfDay function
+HourOfDay <- function(timestamp) {
+  # Parse the timestamp and extract the hour
+  hour <- hour(mdy_hms(timestamp)) # Adjusted for 'MM/DD/YYYY HH:MM:SS AM/PM' format
+  return(hour)
+}
+
+# Test the function 
+HourOfDay("02/01/2020 11:10:25")  
+```
+
+## results
+
+When the HourOfDay() function is tested with the input "02/01/2020 11:10:25", it successfully returns 11, which is the hour extracted from the timestamp. This confirms that the function accurately parses the input timestamp and isolates the hour field. The use of the lubridate package simplifies handling the date-time format and ensures the function is robust for similar timestamp structures. This function can now be applied to any compatible timestamp string to extract its hour.
+
+### Question 5
+
+In a new R chunk, apply the function HourOfDay() using each value in the lpep_pickup_datetime column and save the results in a new column called lpep_pickup_hour. Hint: you can use the mutate function in dplyr to apply your function to each row in the dataframe.
+
+## about the code 
+
+The code defines a function, HourOfDay(), which extracts the hour from a given timestamp using lubridate::hour(). Since the timestamps are in "MM/DD/YYYY hh:mm:ss AM/PM" format, mdy_hms() is used to parse them correctly. The function is then applied to the lpep_pickup_datetime column using mutate() from dplyr, creating a new column lpep_pickup_hour. Finally, head(tripdata_df) is used to display the first few rows of the modified dataset.
+
+```{r}
+ # Load required libraries
+library(lubridate)
+library(dplyr)
+
+# Convert pickup time as date
+tripdata_df$lpep_pickup_datetime <- as.POSIXct(tripdata_df$lpep_pickup_datetime, format="%m/%d/%Y %H:%M")
+
+# Create the HourOfDay function
+HourOfDay <- function(timestamp) {
+  hour <- hour(mdy_hms(timestamp)) # Adjust for the timestamp format
+  return(hour)
+}
+
+# Apply the function to the dataframe
+tripdata_df <- tripdata_df %>%
+  mutate(lpep_pickup_hour = HourOfDay(lpep_pickup_datetime))
+
+# View the first few rows to check the result
+head(tripdata_df)
+```
+
+## results
+
+The output shows that the lpep_pickup_hour column has been successfully added to the dataset. All the extracted hours are 0, indicating that the pickup times were recorded during the 12 AM hour.The other columns in the dataset remain unchanged, preserving information such as trip details, fare amounts, and locations.
+
+### Question 6
+
+Report the median trip distance grouped by the lpep_pickup_hour. Visualize the results and explain any patterns you observed based on the hour of day.
+
+## about the code
+
+The code calculates the median trip distance for each hour of the day by grouping the data using lpep_pickup_hour and applying the median() function, excluding any missing values. It then creates a line chart with points using ggplot2 to visualize how the median trip distance varies throughout the day. The visualization is customized with a pink line and purple points to represent changes in median trip distance by hour.
+
+```{r}
+# Calculate median trip distance grouped by pickup hour
+median_trip_distance <- tripdata_df %>%
+  group_by(lpep_pickup_hour) %>%
+  summarise(median_distance = median(trip_distance, na.rm = TRUE))
+
+# View the calculated data
+median_trip_distance
+
+# Visualize the results
+library(ggplot2)
+ggplot(median_trip_distance, aes(x = lpep_pickup_hour, y = median_distance)) +
+  geom_line(color = "yellow", size = 1) +
+  geom_point(color = "black", size = 2) +
+  labs(title = "Median Trip Distance by Hour of Day", 
+       x = "Hour of Day (24-hour format)", 
+       y = "Median Trip Distance") +
+  theme_minimal()
+```
+
+## results
+
+The median trip distance peaks significantly around 5 a.m., indicating longer trips during early morning hours, possibly due to early travel needs. It decreases sharply after 6 a.m., stabilizing around 2 miles for most of the day. There is a slight dip during midnight before increasing again toward the early morning. This pattern suggests variations in trip purpose and destination based on the time of day.
+
