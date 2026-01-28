@@ -1,0 +1,113 @@
+---
+title: "Assignment2"
+output:
+  html_document:
+    df_print: paged
+---
+
+##1
+
+Calculate the proportion of each category of vore as a percentage and visualize the results using a bar chart. Comment on the results.
+
+### Comment on the results:
+
+Herbivores constitute the largest proportion around 40% in the dataset.Omnivores make up around 30% indicating that a considerable number of animals in this dataset consume both plants and other animals.Carnivores also account for around 25%, reflecting the presence of animals like the cheetah that eat meat.Insectivores make up the smallest proportion in this dataset.The distribution shows a variety of diets, but the high number of herbivores and omnivores may suggest a bias in the data. Hence the missing data is important for better analysis.
+
+```{r}
+library(ggplot2)
+library(tidyverse)
+
+# Load the msleep dataset
+data(msleep)
+head(msleep)
+# Calculating proportions
+vore_proportions <- msleep %>%
+  group_by(vore) %>%
+  summarise(count = n()) %>%
+  mutate(proportion = count / sum(count))
+# Create a bar chart
+ggplot(vore_proportions, aes(x = vore, y = proportion)) +
+  geom_bar(stat = "identity", fill = "darkgray") +
+  labs(title = "Proportion of Each Vore Category", x = "Vore", y = "Proportion")
+```
+
+##2
+
+Filter the data to extract data for just omnivores. Hint: vore == ‘herbi’ and vore == ‘carni’. Calculate the mean sleep_total for that group.
+
+### Calculate the mean sleep_total for that group.
+
+This code filters the data to keep only the rows where the 'vore' column has the value "omni," using the filter() function from the dplyr package. Then, i calculated the mean of the 'sleep_total' column for the filtered omnivores data using the mean() function. The argument na.rm = TRUE ensures that any missing values are ignored during the mean calculation. Finally, the code prints the calculated mean sleep time for the omnivores group.
+
+```{r}
+library(dplyr)
+# Filter the data "omni"
+omnivores_data <- filter(msleep, vore == "omni")
+
+# Calculate the mean sleep_total
+mean_sleep_omnivores <- mean(omnivores_data$sleep_total, na.rm = TRUE)
+
+# Print the result
+mean_sleep_omnivores
+```
+
+##3
+
+Create a scatterplot showing the relationship between bodywt and brainwt. Comment on any correlation that is visually apparent.
+
+### Comment on correlation that is visually apparent.
+
+The scatterplot shows a positive correlation between body weight and brain weight, where both tend to increase together. The points generally follow an upward trend, suggesting that larger animals typically have larger brain weights. The use of logarithmic scales on both axes helps to compress the wide range of values, making the relationship more apparent. While the overall trend is clear, there are some data points that deviate from the pattern, indicating potential outliers.
+
+```{r}
+# Load ggplot2 
+library(ggplot2)
+
+# Creating the scatterplot
+ggplot(msleep, aes(x = bodywt, y = brainwt)) + geom_point(color = "blue") +  
+  scale_x_log10() + scale_y_log10() + labs(title = "Relationship Between Body Weight and Brain Weight",
+    x = "Body Weight (log scale)", y = "Brain Weight (log scale)")
+
+```
+
+#4
+
+Calculate the Pearson coefficient of correlation in R, to evaluate the strength of the correlation between bodywt and brainwt.
+
+### to evaluate the strength of the correlation between bodywt and brainwt.
+
+Took help from week 2 lecture example 5.This code calculates the Pearson correlation coefficient between body weight (bodywt) and brain weight (brainwt) using the cor() function. The argument use = "complete.obs" ensures that only complete data is used in the calculation. Then the Pearson correlation coefficient is printed. The coefficient ranges from -1 (perfect negative correlation) to 1 (perfect positive correlation). A value near 1 suggests a strong positive correlation, which would support the visual observation of a positive relationship between body weight and brain weight.
+
+```{r}
+# Calculate the Pearson correlation coefficient between bodywt and brainwt
+pearson_coefficient_bodywt_brainwt <- cor(msleep$bodywt, msleep$brainwt, use = "complete.obs")
+
+# Print the Pearson correlation coefficient
+print(paste("Pearson correlation coefficient between bodywt and brainwt:", pearson_coefficient_bodywt_brainwt))
+
+```
+
+The Pearson correlation coefficient of 0.93 indicates a very strong positive correlation between body weight and brain weight. This supports the original assumption from the scatterplot in question 4, where i observed an upward trend, suggesting that as body weight increases, brain weight tends to increase as well.
+
+#5
+
+Determine which mammals are outliers in terms of sleep_total. Outliers, for the sake of this question, are defined as values that are more than 1.5 standard deviations from the mean. Display the name and sleep_total of the mammals which are outliers.
+
+### Display the name and sleep_total of the mammals which are outliers.
+
+This code identifies mammals with unusual sleep durations in the msleep dataset. It calculates the mean and standard deviation of sleep_total while ignoring missing values. Outliers are defined as mammals with sleep_total values more than 1.5 standard deviations away from the mean. The filter() function selects these outliers, and select() extracts their names and sleep totals. Finally, the list of outliers is printed.
+
+```{r}
+library(dplyr)
+# Calculate the mean and standard deviation of sleep_total
+mean_sleep_cal <- mean(msleep$sleep_total, na.rm = TRUE)
+sd_sleep_cal <- sd(msleep$sleep_total, na.rm = TRUE)
+
+#defining outliers
+outliers_list <- msleep %>%
+  filter(abs(sleep_total - mean_sleep_cal) > 1.5 * sd_sleep_cal) %>%
+  select(name, sleep_total)
+
+# printing name and sleep_total of outliers
+print(outliers_list)
+```
